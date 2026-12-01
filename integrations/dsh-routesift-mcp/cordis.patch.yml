@@ -1,0 +1,15 @@
+- insert:
+    - id: routesift-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: routesift
+        transport: stdio
+        command: /Users/jaye/Documents/workspace/RouteSift/.venv/bin/python
+        args:
+          - /Users/jaye/Documents/workspace/RouteSift/routesift/mcp_server.py
+          - --url
+          - http://127.0.0.1:18765
+        # The dashboard may be down when the harness starts; keep DSH running
+        # and let the tools connect once RouteSift is back.
+        failOnStartupError: false
+        toolCallTimeoutMs: 60000

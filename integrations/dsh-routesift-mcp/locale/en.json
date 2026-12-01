@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "RouteSift review",
+    "description": "Connects the local RouteSift dashboard (127.0.0.1:18765) as MCP tools: get_review_context, list_review_candidates, get_domain_detail and list_decisions are read-only; save_decision and undo_decision write or revert stored decisions and refresh loaded Mihomo rule providers. Missing samples do not prove zero traffic; confirm before writing. Tools are unavailable while the dashboard is stopped."
+  }
+}

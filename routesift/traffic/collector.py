@@ -148,9 +148,14 @@ class Collector:
         try:
             while True:
                 try:
+                    # Mihomo only pushes snapshots and never answers control
+                    # frames, so the library's default ping (20s + 20s timeout)
+                    # makes the client close itself every ~40s. Silence is
+                    # detected by the recv timeout below instead.
                     async with connect(
                         self.url, additional_headers=self.headers, proxy=None,
                         max_size=16 * 1024 * 1024, open_timeout=5, close_timeout=2,
+                        ping_interval=None,
                     ) as socket:
                         while True:
                             raw = await asyncio.wait_for(socket.recv(), timeout=12)
@@ -166,6 +171,7 @@ class Collector:
                     status = exc.response.status_code
                     self.error = f"控制器鉴权失败（HTTP {status}）" if status in {401, 403} else f"控制器返回 HTTP {status}"
                 except (OSError, TimeoutError, ValueError, WebSocketException) as exc:
+                    log.warning("控制器连接中断（%s）：%s", type(exc).__name__, exc)
                     self.error = {
                         "ConnectionRefusedError": "控制器尚未监听，请检查 FlClash 外部控制器设置",
                         "TimeoutError": "控制器未在预期时间内发送连接快照",

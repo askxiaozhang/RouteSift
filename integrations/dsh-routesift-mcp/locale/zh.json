@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "RouteSift 审核",
+    "description": "将本机 RouteSift 看板（127.0.0.1:18765）接入为 MCP 工具，共 6 个：get_review_context、list_review_candidates、get_domain_detail、list_decisions 为只读查询；save_decision、undo_decision 会写入或撤销已存结论，并刷新已加载的 Mihomo 规则提供者。无采样不代表没有流量；写入前请先确认结论。看板未启动时工具暂不可用。"
+  }
+}
