@@ -234,9 +234,10 @@
     <section id="rules" class="view" aria-labelledby="page-title" hidden>
       <article class="panel integration">
         <div class="panel-head">
-          <div><h2>接入桌面客户端</h2><p>Clash Verge Rev 可用脚本接入。使用 YAML 时，将规则集加入订阅的「扩展配置」，再将文件末尾的规则加入同一订阅的「编辑规则 → 前置」。</p></div>
+          <div><h2>接入 Mihomo 内核 / FlClash</h2><p>支持无桌面 Linux 的 Mihomo 内核、FlClash 和 Clash Verge Rev。使用 YAML 时，将规则集加入配置，再将文件末尾的规则放到 rules 最前。</p></div>
           <div class="integration-actions">
             <a class="btn primary" href="/rules/flclash-override.js" download>下载 FlClash 脚本</a>
+            <a class="btn secondary" href="/rules/mihomo-config.yaml" download>下载 Mihomo 规则</a>
             <a class="btn secondary" href="/rules/clash-verge-override.js" download>下载 Clash Verge 脚本</a>
             <a class="btn secondary" href="/rules/clash-verge-merge.yaml" download>下载 Clash Verge YAML</a>
           </div>
@@ -249,6 +250,25 @@
         </div>
         <p class="helper">重叠时，配置兜底策略优先，其次保留原分流、拦截和直连。忽略只影响审核队列。</p>
       </article>
+      <details id="lan-pairing" class="panel integration pairing">
+        <summary>局域网配对（Linux 无桌面端 / 远程 FlClash）</summary>
+        <p class="helper" id="pairing-status" role="status">展开查看当前控制器地址与局域网规则集配对信息。</p>
+        <div id="pairing-body" hidden>
+          <label for="pairing-controller">当前外部控制器</label>
+          <input type="text" id="pairing-controller" readonly>
+          <div id="pairing-lan-block" hidden>
+            <label for="pairing-lan-url">局域网看板地址</label>
+            <input type="text" id="pairing-lan-url" readonly>
+          </div>
+          <p class="helper" id="pairing-token-note"></p>
+          <div id="pairing-actions" class="integration-actions" hidden>
+            <a class="btn primary" id="pairing-flclash-download" href="/rules/flclash-override.js?mode=lan" download>下载 FlClash 局域网脚本</a>
+            <a class="btn secondary" id="pairing-mihomo-download" href="/rules/mihomo-config.yaml?mode=lan" download>下载 Mihomo 局域网规则</a>
+          </div>
+          <div id="pairing-providers" class="provider-links" hidden></div>
+        </div>
+        <p class="error-text" id="pairing-error" role="alert" hidden></p>
+      </details>
       <details id="shadowrocket" class="panel integration shadowrocket">
         <summary>接入 Shadowrocket（iPhone / iPad）</summary>
         <p class="helper">审核记录里的域名和 IP 直连、拦截规则会自动包含在手机模块里。</p>

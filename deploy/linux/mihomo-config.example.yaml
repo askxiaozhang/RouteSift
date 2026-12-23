@@ -1,0 +1,57 @@
+# Linux 无桌面端 Mihomo 内核最小配置示例
+# 复制到 /etc/mihomo/config.yaml，按需补充 proxies / proxy-groups / 订阅配置。
+
+mixed-port: 7890
+allow-lan: true
+bind-address: "*"
+mode: rule
+log-level: info
+ipv6: false
+find-process-mode: strict
+
+# 外部控制器：供同机 RouteSift 采集连接快照与刷新规则集。
+# 若 RouteSift 部署在另一台机器上，请改为本机局域网 IP（如 192.168.1.20:9090）并务必设置强 secret。
+external-controller: 127.0.0.1:9090
+secret: "CHANGE_ME_STRONG_SECRET"
+
+# 与 RouteSift 配套的 rule-providers（本机同机运行可直接使用 127.0.0.1）。
+rule-providers:
+  traffic-auditor-reject:
+    type: http
+    behavior: classical
+    format: yaml
+    url: http://127.0.0.1:18765/rules/my-reject.yaml
+    path: ./ruleset/traffic-auditor-reject.yaml
+    interval: 300
+    proxy: DIRECT
+  traffic-auditor-direct:
+    type: http
+    behavior: classical
+    format: yaml
+    url: http://127.0.0.1:18765/rules/my-direct.yaml
+    path: ./ruleset/traffic-auditor-direct.yaml
+    interval: 300
+    proxy: DIRECT
+  traffic-auditor-keep-proxy:
+    type: http
+    behavior: classical
+    format: yaml
+    url: http://127.0.0.1:18765/rules/my-keep-proxy.yaml
+    path: ./ruleset/traffic-auditor-keep-proxy.yaml
+    interval: 300
+    proxy: DIRECT
+  traffic-auditor-match-target:
+    type: http
+    behavior: classical
+    format: yaml
+    url: http://127.0.0.1:18765/rules/my-match-target.yaml
+    path: ./ruleset/traffic-auditor-match-target.yaml
+    interval: 300
+    proxy: DIRECT
+
+# 在 proxies / proxy-groups 中定义 PROXY 等策略组后，把下列规则放在 rules 最前面：
+# rules:
+#   - RULE-SET,traffic-auditor-match-target,PROXY
+#   - AND,((RULE-SET,traffic-auditor-reject),(NOT,((RULE-SET,traffic-auditor-keep-proxy)))),REJECT
+#   - AND,((RULE-SET,traffic-auditor-direct),(NOT,((RULE-SET,traffic-auditor-keep-proxy)))),DIRECT
+#   - MATCH,PROXY

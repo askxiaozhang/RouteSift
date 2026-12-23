@@ -7,7 +7,36 @@ import hmac
 from fastapi import Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from routesift.config import BIND_HOST, HOST, LAN_HOST, LAN_PASSWORD, LAN_USER, MODULE_PATH, PORT
+from routesift.config import (
+    BIND_HOST,
+    HOST,
+    LAN_HOST,
+    LAN_PASSWORD,
+    LAN_USER,
+    MIHOMO_RULES_PREFIX,
+    MODULE_PATH,
+    PORT,
+)
+from routesift.rule_exporter import PROVIDERS
+
+
+def is_local_request(request: Request) -> bool:
+    server_port = (request.scope.get("server") or (None, None))[1]
+    return (
+        server_port == PORT
+        if BIND_HOST
+        else request.client is not None and request.client.host == HOST
+    )
+
+
+def is_mihomo_rules_request(request: Request) -> bool:
+    if request.method not in {"GET", "HEAD"} or not MIHOMO_RULES_PREFIX:
+        return False
+    path = request.url.path.encode()
+    return any(
+        hmac.compare_digest(path, f"{MIHOMO_RULES_PREFIX}/my-{provider}.yaml".encode())
+        for provider in PROVIDERS
+    )
 
 
 def authorized_lan_request(request):
@@ -22,16 +51,12 @@ def authorized_lan_request(request):
 
 
 async def protect_dashboard(request: Request, call_next):
-    server_port = (request.scope.get("server") or (None, None))[1]
-    local = (
-        server_port == PORT
-        if BIND_HOST
-        else request.client is not None and request.client.host == HOST
-    )
+    local = is_local_request(request)
     module_request = request.method in {"GET", "HEAD"} and MODULE_PATH and hmac.compare_digest(
         request.url.path.encode(), MODULE_PATH.encode(),
     )
-    if not local and not module_request and not (LAN_HOST and authorized_lan_request(request)):
+    rules_request = is_mihomo_rules_request(request)
+    if not local and not module_request and not rules_request and not (LAN_HOST and authorized_lan_request(request)):
         return PlainTextResponse(
             "请使用 RouteSift 局域网账号登录",
             status_code=401,

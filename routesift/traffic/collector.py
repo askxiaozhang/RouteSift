@@ -173,7 +173,7 @@ class Collector:
                 except (OSError, TimeoutError, ValueError, WebSocketException) as exc:
                     log.warning("控制器连接中断（%s）：%s", type(exc).__name__, exc)
                     self.error = {
-                        "ConnectionRefusedError": "控制器尚未监听，请检查 FlClash 外部控制器设置",
+                        "ConnectionRefusedError": "控制器尚未监听，请检查 Mihomo / FlClash 外部控制器设置",
                         "TimeoutError": "控制器未在预期时间内发送连接快照",
                     }.get(type(exc).__name__, f"控制器连接中断（{type(exc).__name__}）")
                 self.connected = False

@@ -1,0 +1,21 @@
+[Unit]
+Description=RouteSift headless traffic auditor and rule server
+After=network-online.target mihomo.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=routesift
+Group=routesift
+WorkingDirectory=/opt/RouteSift
+ExecStart=/opt/RouteSift/.venv/bin/python -m routesift
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/RouteSift/data
+
+[Install]
+WantedBy=multi-user.target

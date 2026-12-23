@@ -45,8 +45,10 @@ Enable your client's loopback controller, run the commands above, then open the 
 | `MIHOMO_SECRET` | 空 | 外部控制器的 Bearer 密钥 |
 | `AUDITOR_PORT` | `18765` | 本机看板和规则接口端口 |
 | `AUDITOR_DB` | `data/traffic.db` | 电脑流量、手机日志和分流规则的 SQLite 路径 |
-| `AUDITOR_LAN_IP` | 空 | 额外监听的本机局域网 IPv4 地址 |
+| `AUDITOR_LAN_IP` | 空 | 额外监听的本机局域网 IPv4 地址；支持设为 `auto` 自动探测 |
 | `AUDITOR_LAN_PASSWORD` | 空 | 启用局域网访问时使用的登录密码 |
+| `AUDITOR_ALLOWED_HOSTS` | 空 | 可选，逗号分隔的额外 `Host` 头（如 `router.local`） |
+| `ROUTESIFT_RULES_TOKEN` | 空 | FlClash / Mihomo 局域网免密拉取只读规则集的随机令牌（至少 32 位） |
 | `SHADOWROCKET_MODULE_TOKEN` | 空 | 远程模块的随机令牌，至少 32 个字符。局域网访问已启用且令牌有效时生成订阅地址 |
 | `SHADOWROCKET_LOG_URL` | 空 | 手机诊断页面显示的地址，例如 `http://192.168.1.50:1082/api/log` |
 | `SHADOWROCKET_LOG_TZ` | `Asia/Singapore` | 实时诊断日志使用的 IANA 时区 |
@@ -55,7 +57,66 @@ Enable your client's loopback controller, run the commands above, then open the 
 
 在 `.env` 中将 `AUDITOR_LAN_IP` 设为运行 RouteSift 的机器的局域网 IP，并为 `AUDITOR_LAN_PASSWORD` 设置密码。重启后，同一局域网的设备可以通过 `http://<局域网IP>:18765` 打开看板，用用户名 `routesift` 和上面的密码登录。换网络导致 IP 变化时，更新该地址并重启。
 
-在运行 FlClash 的同一台机器上启动 RouteSift。控制器和 FlClash 规则集使用 `127.0.0.1`。手机可通过局域网看板查看日志、添加规则，并从同一台机器更新 Shadowrocket 模块。
+在运行 FlClash 的同一台机器上启动 RouteSift 时，控制器和规则集使用 `127.0.0.1`。手机可通过局域网看板查看日志、添加规则，并从同一台机器更新 Shadowrocket 模块。
+
+### Linux 无桌面内核模式与远程 FlClash 配对
+
+适用于没有图形桌面的 Linux 服务器、软路由或树莓派：在后台运行 RouteSift（可选同机独立 `mihomo` 内核），通过局域网浏览器访问看板，并与同机内核或局域网中的 FlClash 配套同步分流规则。完整说明也保存在 [docs/linux-headless.md](docs/linux-headless.md)。
+
+#### 方案一：Linux 本机 `mihomo` 内核 + RouteSift（推荐）
+
+Linux 机器无桌面运行 `mihomo` 内核（`127.0.0.1:9090`），同机运行 RouteSift 采集连接并托管网页看板；其他电脑或手机直接用浏览器访问 `http://<Linux-IP>:18765`。
+
+1. 安装 `mihomo` 二进制到 `/usr/local/bin/mihomo`，参考 [mihomo-config.example.yaml](deploy/linux/mihomo-config.example.yaml) 编写 `/etc/mihomo/config.yaml`，开启 `external-controller: 127.0.0.1:9090` 并设置 `secret`。
+2. （可选）将 [mihomo.service](deploy/linux/mihomo.service) 复制到 `/etc/systemd/system/mihomo.service` 并启用。
+3. 在 RouteSift 目录运行初始化脚本（自动创建 `.venv`、安装依赖并生成含随机密码和 `ROUTESIFT_RULES_TOKEN` 的 `.env`）：
+
+   ```sh
+   ./deploy/linux/setup-headless.sh \
+     --controller ws://127.0.0.1:9090/connections \
+     --secret "你的控制器密钥" \
+     --lan-ip auto
+   ```
+
+4. 启动后在局域网浏览器打开 `http://<Linux-IP>:18765`，使用用户名 `routesift` 和脚本生成的密码登录。
+5. 若其他设备上的 FlClash 也要共用同一套审核规则，打开看板「规则管理 → 局域网配对」，下载「FlClash 局域网脚本」导入该设备即可。
+
+#### 方案二：Linux 无桌面 RouteSift + 局域网 FlClash
+
+RouteSift 部署在长期开机的 Linux 服务器上，直接连接局域网内另一台设备（macOS / Windows / Android / Linux）上运行的 FlClash 外部控制器，并在局域网浏览器统一查看与审核。
+
+1. 在 FlClash 打开「外部控制器」，允许局域网连接（确保监听 `<FlClash-IP>:9090`），并务必设置控制器密钥 `secret`。
+2. 在 Linux 服务器运行初始化脚本：
+
+   ```sh
+   ./deploy/linux/setup-headless.sh \
+     --controller ws://192.168.1.20:9090/connections \
+     --secret "FlClash控制器密钥" \
+     --lan-ip auto
+   ```
+
+3. 启动 RouteSift，在局域网浏览器打开 `http://<Linux-IP>:18765` 登录。
+4. 在看板「规则管理 → 局域网配对」下载「FlClash 局域网脚本」（会自动填入 `ROUTESIFT_RULES_TOKEN` 令牌地址，FlClash 可免密拉取只读规则集）。
+5. 在 FlClash「工具 → 进阶配置 → 脚本」导入该脚本，并在当前订阅的「覆写 → 脚本」中启用。
+
+#### 系统级 systemd 常驻（无需桌面会话）
+
+与用户级 `flclash-auditor.service` 不同，[routesift.service](deploy/linux/routesift.service) 使用 `multi-user.target`，在无桌面、未登录 SSH 的服务器上也能开机自启：
+
+```sh
+sudo useradd --system --home /opt/RouteSift --shell /usr/sbin/nologin routesift
+sudo cp deploy/linux/routesift.service /etc/systemd/system/routesift.service
+# 按实际路径修改 WorkingDirectory、ExecStart 和 ReadWritePaths
+sudo systemctl daemon-reload
+sudo systemctl enable --now routesift.service
+```
+
+#### 安全与说明
+
+- `MIHOMO_URL` 现支持回环地址及私有局域网 IP（RFC 1918 / IPv6 ULA），仍拒绝公网地址和域名。跨机连接 `ws://` 时仅建议在可信局域网使用，并设置强 `MIHOMO_SECRET`。
+- 看板页面、查询 API 和审核写入接口在局域网侧始终要求 Basic Auth。
+- `ROUTESIFT_RULES_TOKEN` 仅放行 `/rules/mihomo/<token>/my-*.yaml` 这 4 个只读规则集 YAML，不放行看板、流量数据或任何写操作。
+- Docker 部署时如需连接局域网 FlClash，在 `.env` 设置 `DOCKER_MIHOMO_URL=ws://192.168.1.20:9090/connections`。
 
 ## 把审核结论加进 FlClash
 
@@ -317,17 +378,24 @@ RouteSift/
 │       └── references/
 │           └── setup.md              # 服务前提和可选 MCP 配置说明
 ├── resources/
-│   └── flclash-override.js            # 运行时读取的 FlClash 覆写脚本模板
+│   ├── flclash-override.js           # 运行时读取的 FlClash 覆写脚本模板
+│   └── mihomo-rules.yaml             # 通用 Mihomo 内核规则配置模板
 ├── deploy/
 │   ├── macos/
-│   │   └── com.flclash.auditor.plist  # launchd 用户服务模板
+│   │   └── com.flclash.auditor.plist # launchd 用户服务模板
 │   └── linux/
-│       └── flclash-auditor.service   # systemd 用户服务模板
+│       ├── flclash-auditor.service   # systemd 用户服务模板
+│       ├── routesift.service         # 无桌面 systemd 系统服务模板
+│       ├── mihomo.service            # 独立 mihomo 内核 systemd 模板
+│       ├── mihomo-config.example.yaml# Linux 内核最小配置示例
+│       └── setup-headless.sh         # Linux 无桌面初始化脚本
 ├── tests/
 │   ├── test_analyzer.py              # 聚合总量、时间边界和统计粒度回归测试
 │   ├── test_api.py                   # 接口、静态资源、审核流程和访问控制测试
+│   ├── test_config.py                # 配置校验、局域网控制器与令牌测试
 │   └── test_mcp.py                   # stdio 协议、工具参数、审核读写和错误处理测试
 ├── docs/
+│   ├── linux-headless.md             # Linux 无桌面部署与 FlClash 配对指南
 │   └── images/
 │       └── domain-detail.png         # README 使用的合成流量截图
 │

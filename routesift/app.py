@@ -1,6 +1,7 @@
 """FastAPI assembly and background collector lifecycle."""
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager, suppress
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -10,17 +11,35 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from routesift.api import reviews, rules, shadowrocket, traffic
-from routesift.config import DATABASE_PATH, HOST, LAN_HOST, MIHOMO_SECRET, PHONE_LOG_TZ, PHONE_LOG_URL, STATIC_DIR, controller_url
+from routesift.config import (
+    DATABASE_PATH,
+    EXTRA_ALLOWED_HOSTS,
+    HOST,
+    LAN_HOST,
+    MIHOMO_SECRET,
+    PHONE_LOG_TZ,
+    PHONE_LOG_URL,
+    STATIC_DIR,
+    controller_scope,
+    controller_url,
+)
 from routesift.integrations import shadowrocket_live
 from routesift.security import protect_dashboard
 from routesift.storage import Store
 from routesift.traffic.collector import Collector
+
+log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     store = Store(DATABASE_PATH)
     url = controller_url()
+    if controller_scope(url) == "lan":
+        if not MIHOMO_SECRET:
+            log.warning("正在连接局域网控制器 %s 且未设置 MIHOMO_SECRET，建议为 FlClash / Mihomo 控制器配置密钥", url)
+        else:
+            log.info("正在连接局域网控制器 %s", url)
     with store.exclusive_collector():
         store.initialize()
         collector = Collector(store, url, MIHOMO_SECRET)
@@ -56,7 +75,8 @@ def index():
 
 def create_app():
     app = FastAPI(title="RouteSift", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[HOST, "localhost", *([LAN_HOST] if LAN_HOST else [])])
+    allowed = [HOST, "localhost", *([LAN_HOST] if LAN_HOST else []), *EXTRA_ALLOWED_HOSTS]
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed)
     app.middleware("http")(protect_dashboard)
     app.add_api_route("/", index, methods=["GET"])
     for module in (traffic, reviews, rules, shadowrocket):
