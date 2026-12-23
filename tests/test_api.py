@@ -167,3 +167,68 @@ class APIContractTests(unittest.IsolatedAsyncioTestCase):
             credentials = base64.b64encode(b"routesift:test-password").decode()
             status, _ = await self.request("/api/status", headers={"authorization": "Basic " + credentials}, client="192.168.1.20")
             self.assertEqual(status, 200)
+
+    async def test_mihomo_rules_token_and_lan_pairing(self):
+        token = "a" * 32
+        prefix = f"/rules/mihomo/{token}"
+        self.store.save_decision("DOMAIN", "direct.example", "DIRECT", "lan test")
+        with patch.multiple(
+            security,
+            LAN_HOST="192.168.1.10",
+            LAN_USER="routesift",
+            LAN_PASSWORD="test-password",
+            MIHOMO_RULES_PREFIX=prefix,
+        ), patch.multiple(
+            "routesift.api.rules",
+            LAN_HOST="192.168.1.10",
+            RULES_TOKEN=token,
+            MIHOMO_RULES_PREFIX=prefix,
+        ):
+            status, body = await self.request(f"{prefix}/my-direct.yaml", client="192.168.1.20")
+            self.assertEqual(status, 200)
+            self.assertIn(b"DOMAIN,direct.example", body)
+            status, _ = await self.request(f"{prefix}/my-direct.yaml", method="HEAD", client="192.168.1.20")
+            self.assertEqual(status, 200)
+            status, _ = await self.request("/rules/mihomo/" + ("b" * 32) + "/my-direct.yaml", client="192.168.1.20")
+            self.assertEqual(status, 401)
+            status, _ = await self.request(f"{prefix}/my-unknown.yaml", client="192.168.1.20")
+            self.assertEqual(status, 401)
+            status, _ = await self.request("/api/pairing", client="192.168.1.20")
+            self.assertEqual(status, 401)
+
+            status, body = await self.request("/api/pairing")
+            self.assertEqual(status, 200)
+            pairing = json.loads(body)
+            self.assertTrue(pairing["lan_enabled"])
+            self.assertTrue(pairing["rules_token_configured"])
+            self.assertEqual(pairing["provider_urls"]["direct"], f"http://192.168.1.10:18765{prefix}/my-direct.yaml")
+
+            status, script = await self.request("/rules/flclash-override.js?mode=lan")
+            self.assertEqual(status, 200)
+            self.assertIn(f"http://192.168.1.10:18765{prefix}".encode(), script)
+
+            status, yaml_body = await self.request("/rules/mihomo-config.yaml?mode=lan")
+            self.assertEqual(status, 200)
+            self.assertIn(f"http://192.168.1.10:18765{prefix}/my-direct.yaml".encode(), yaml_body)
+
+            status, local_script = await self.request("/rules/flclash-override.js?mode=local")
+            self.assertEqual(status, 200)
+            self.assertIn(b"http://127.0.0.1:18765/rules", local_script)
+
+    async def test_lan_override_warns_without_rules_token(self):
+        with patch.multiple(
+            "routesift.api.rules",
+            LAN_HOST="192.168.1.10",
+            RULES_TOKEN="",
+            MIHOMO_RULES_PREFIX="",
+        ):
+            status, script = await self.request("/rules/flclash-override.js?mode=lan")
+            self.assertEqual(status, 200)
+            self.assertIn(b"ROUTESIFT_RULES_TOKEN", script)
+            self.assertIn(b"http://192.168.1.10:18765/rules", script)
+
+            status, body = await self.request("/api/pairing")
+            self.assertEqual(status, 200)
+            pairing = json.loads(body)
+            self.assertFalse(pairing["rules_token_configured"])
+            self.assertEqual(pairing["provider_urls"], {})

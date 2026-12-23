@@ -1,0 +1,43 @@
+# Mihomo 内核通用规则配置片段（适用于 Linux 无桌面端 / 任意 Mihomo 客户端）
+# 1. 将 rule-providers 合并到现有 config.yaml，保留原有提供者。
+# 2. 将下方 rules 列表按顺序放到现有 rules 列表最前面。
+#    使用 MATCH_TARGET 时，把 PROXY 替换为 config.yaml 最后一条 MATCH 规则的目标策略组。
+
+rule-providers:
+  traffic-auditor-reject:
+    type: http
+    behavior: classical
+    format: yaml
+    url: http://127.0.0.1:18765/rules/my-reject.yaml
+    path: ./ruleset/traffic-auditor-reject.yaml
+    interval: 300
+    proxy: DIRECT
+  traffic-auditor-direct:
+    type: http
+    behavior: classical
+    format: yaml
+    url: http://127.0.0.1:18765/rules/my-direct.yaml
+    path: ./ruleset/traffic-auditor-direct.yaml
+    interval: 300
+    proxy: DIRECT
+  traffic-auditor-keep-proxy:
+    type: http
+    behavior: classical
+    format: yaml
+    url: http://127.0.0.1:18765/rules/my-keep-proxy.yaml
+    path: ./ruleset/traffic-auditor-keep-proxy.yaml
+    interval: 300
+    proxy: DIRECT
+  traffic-auditor-match-target:
+    type: http
+    behavior: classical
+    format: yaml
+    url: http://127.0.0.1:18765/rules/my-match-target.yaml
+    path: ./ruleset/traffic-auditor-match-target.yaml
+    interval: 300
+    proxy: DIRECT
+
+# rules:
+#   - RULE-SET,traffic-auditor-match-target,PROXY
+#   - AND,((RULE-SET,traffic-auditor-reject),(NOT,((RULE-SET,traffic-auditor-keep-proxy)))),REJECT
+#   - AND,((RULE-SET,traffic-auditor-direct),(NOT,((RULE-SET,traffic-auditor-keep-proxy)))),DIRECT
